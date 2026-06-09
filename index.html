@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Reciprocity — Long Exposure Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400;1,9..144,500&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0b0b; --bg-2:#131313; --panel:#171717; --panel-2:#1e1e1e;
+    --line:#2f2f2f; --ink:#f2f2f2; --ink-dim:#9d9d9d; --ink-faint:#646464;
+    --accent:#f4f4f4; --accent-glow:rgba(244,244,244,.20);
+    --warn:#ffffff; --ok:#dcdcdc; --readout:#ffffff; --ink-on-accent:#0b0b0b;
+  }
+  html[data-night="on"]{
+    --bg:#0a0303; --bg-2:#100404; --panel:#160606; --panel-2:#1c0808;
+    --line:#3a1010; --ink:#ff6a52; --ink-dim:#b8453a; --ink-faint:#7c2c26;
+    --accent:#ff4530; --accent-glow:rgba(255,69,48,.32);
+    --warn:#ff7a55; --ok:#ff6a52; --readout:#ff4a35; --ink-on-accent:#1a0404;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);}
+  body{
+    font-family:'IBM Plex Mono',ui-monospace,monospace; color:var(--ink);
+    min-height:100vh; padding:env(safe-area-inset-top) 18px 48px;
+    -webkit-font-smoothing:antialiased; overflow-x:hidden;
+    transition:background .5s ease,color .5s ease; position:relative;
+    background:radial-gradient(140% 90% at 50% -10%, var(--bg-2) 0%, var(--bg) 55%);
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.45'/%3E%3C/svg%3E");
+    opacity:.05;mix-blend-mode:overlay;
+  }
+  body::after{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:49;
+    background:radial-gradient(120% 80% at 50% 30%, transparent 50%, rgba(0,0,0,.55) 100%);
+  }
+  .wrap{max-width:520px;margin:0 auto;position:relative;z-index:1}
+
+  header{display:flex;align-items:flex-start;justify-content:space-between;
+    padding:30px 2px 22px;gap:14px;animation:rise .7s cubic-bezier(.2,.7,.2,1) both;}
+  .title h1{font-family:'Fraunces',serif;font-weight:600;font-size:2.15rem;line-height:.95;
+    letter-spacing:-.02em;color:var(--ink);}
+  .title h1 em{font-style:italic;font-weight:400;color:var(--accent)}
+  .title p{margin-top:8px;font-size:.7rem;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-faint);}
+  .night-btn{flex:none;border:1px solid var(--line);background:var(--panel);color:var(--ink-dim);
+    border-radius:999px;padding:9px 13px;font-family:inherit;font-size:.62rem;letter-spacing:.14em;
+    text-transform:uppercase;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.25s;}
+  .night-btn:hover{border-color:var(--accent);color:var(--accent)}
+  .night-btn .dot{width:8px;height:8px;border-radius:50%;background:var(--ink-faint);transition:.25s}
+  html[data-night="on"] .night-btn .dot{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+
+  .panel{background:linear-gradient(180deg,var(--panel) 0%,var(--bg-2) 100%);
+    border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px;
+    animation:rise .7s cubic-bezier(.2,.7,.2,1) both;}
+  .panel.s1{animation-delay:.06s}.panel.s2{animation-delay:.12s}.panel.s3{animation-delay:.18s}
+  .label{font-size:.62rem;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-faint);
+    margin-bottom:11px;display:block;}
+
+  select,input{width:100%;font-family:inherit;color:var(--ink);background:var(--panel-2);
+    border:1px solid var(--line);border-radius:10px;padding:14px 13px;font-size:1rem;transition:.2s;
+    -webkit-appearance:none;appearance:none;}
+  select:focus,input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
+  select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23bdbdbd' stroke-width='2'%3E%3Cpath d='M2 5l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 14px center;padding-right:38px;}
+  optgroup{font-style:normal;background:var(--bg);color:var(--accent)}
+  option{background:var(--panel-2);color:var(--ink)}
+
+  .film-row{display:flex;gap:10px;align-items:stretch}
+  .film-row select{flex:1}
+  .star{flex:none;width:50px;border:1px solid var(--line);background:var(--panel-2);border-radius:10px;
+    cursor:pointer;font-size:1.3rem;color:var(--ink-faint);transition:.2s;display:flex;align-items:center;justify-content:center;}
+  .star:hover{border-color:var(--accent)}
+  .star.on{color:var(--accent);text-shadow:0 0 12px var(--accent-glow)}
+
+  .favs{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}
+  .favs:empty::after{content:"Tap ★ to pin a film here for quick switching";
+    font-size:.72rem;color:var(--ink-faint);font-style:italic;letter-spacing:.02em}
+  .fav{display:flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--line);
+    color:var(--ink);border-radius:999px;padding:6px 6px 6px 12px;font-family:inherit;font-size:.74rem;cursor:pointer;transition:.18s;}
+  .fav:hover{border-color:var(--accent)}
+  .fav.active{border-color:var(--accent);color:var(--accent)}
+  .fav .x{width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:var(--bg);color:var(--ink-faint);font-size:.8rem;line-height:1;}
+  .fav .x:hover{color:var(--warn)}
+
+  .add-custom{margin-top:13px;width:100%;background:transparent;border:1px dashed var(--line);color:var(--ink-dim);
+    border-radius:10px;padding:11px;font-family:inherit;font-size:.74rem;letter-spacing:.08em;cursor:pointer;transition:.2s}
+  .add-custom:hover{border-color:var(--accent);color:var(--accent)}
+  .custom-form{margin-top:13px;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--panel-2)}
+  .custom-form input{margin-bottom:9px;font-size:.92rem;padding:11px}
+  .cf-two{display:flex;gap:9px}
+  .cf-two input{flex:1}
+  .cf-err{color:var(--warn);font-size:.72rem;line-height:1.4;margin:2px 0 8px}
+  .cf-err:empty{display:none;margin:0}
+  .cf-btns{display:flex;gap:9px}
+  .cf-btns button{flex:1;padding:12px;border-radius:10px;font-family:inherit;font-size:.74rem;
+    letter-spacing:.08em;text-transform:uppercase;cursor:pointer;border:1px solid var(--line)}
+  .cf-hint{font-size:.68rem;color:var(--ink-faint);line-height:1.55;margin-top:11px}
+
+  .time-row{display:flex;gap:10px}
+  .time-row input{flex:1;font-size:1.3rem;text-align:center;letter-spacing:.02em}
+  .unit-toggle{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+  .unit-toggle button{background:var(--panel-2);color:var(--ink-dim);border:none;font-family:inherit;
+    padding:0 16px;font-size:.78rem;letter-spacing:.08em;cursor:pointer;transition:.2s;}
+  .unit-toggle button.on{background:var(--accent);color:var(--ink-on-accent);font-weight:600}
+  .quick{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}
+  .quick button{background:var(--panel-2);border:1px solid var(--line);color:var(--ink-dim);
+    border-radius:8px;padding:7px 11px;font-family:inherit;font-size:.74rem;cursor:pointer;transition:.18s;}
+  .quick button:hover{border-color:var(--accent);color:var(--accent)}
+
+  .readout{text-align:center;padding:8px 0 4px;position:relative;}
+  .readout .cap{font-size:.62rem;letter-spacing:.24em;text-transform:uppercase;color:var(--ink-faint)}
+  .readout .big{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:3.1rem;line-height:1.05;
+    letter-spacing:.01em;color:var(--readout);margin:6px 0 2px;text-shadow:0 0 22px var(--accent-glow);
+    font-variant-numeric:tabular-nums;}
+  .readout .sub{font-size:.82rem;color:var(--ink-dim)}
+  .stats{display:flex;gap:10px;margin-top:18px}
+  .stat{flex:1;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:13px 10px;text-align:center;}
+  .stat .k{font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:6px}
+  .stat .v{font-size:1.15rem;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+  .stat .v em{font-style:normal;font-size:.72rem;color:var(--ink-dim);margin-left:2px}
+
+  .meta{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:9px}
+  .badge{font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;padding:4px 9px;border-radius:999px;border:1px solid}
+  .badge.published{color:var(--ink-on-accent);background:var(--accent);border-color:var(--accent)}
+  .badge.fitted{color:var(--ink);border-color:var(--ink-dim)}
+  .badge.estimate{color:var(--ink-faint);border-color:var(--line)}
+  .badge.custom{color:var(--ink-on-accent);background:var(--ink-dim);border-color:var(--ink-dim)}
+  .del-custom{margin-left:auto;background:transparent;border:1px solid var(--line);color:var(--ink-dim);
+    border-radius:999px;padding:4px 11px;font-family:inherit;font-size:.58rem;letter-spacing:.12em;
+    text-transform:uppercase;cursor:pointer;transition:.2s}
+  .del-custom:hover{border-color:var(--warn);color:var(--warn)}
+  .iso{font-size:.7rem;color:var(--ink-faint);letter-spacing:.1em}
+  .note{font-size:.78rem;line-height:1.5;color:var(--ink-dim)}
+  .note.warn{color:var(--warn)}
+  .prov{font-size:.72rem;line-height:1.5;color:var(--ink-faint);margin-top:9px;padding-top:9px;border-top:1px dashed var(--line)}
+  .prov::before{content:"Source — ";color:var(--ink-dim);letter-spacing:.04em}
+
+  /* timer */
+  .timer-wrap{text-align:center}
+  .timer-display{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:3.4rem;line-height:1;
+    color:var(--readout);font-variant-numeric:tabular-nums;text-shadow:0 0 22px var(--accent-glow);margin:4px 0 2px;}
+  .timer-state{font-size:.62rem;letter-spacing:.24em;text-transform:uppercase;color:var(--ink-faint);min-height:1em}
+  .progress{height:6px;background:var(--panel-2);border-radius:99px;overflow:hidden;margin:16px 0 18px;border:1px solid var(--line)}
+  .progress .bar{height:100%;width:0%;background:var(--accent);box-shadow:0 0 12px var(--accent-glow);transition:width .25s linear}
+  .timer-btns{display:flex;gap:10px}
+  .timer-btns button{flex:1;font-family:inherit;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;
+    padding:14px 8px;border-radius:11px;cursor:pointer;transition:.2s;border:1px solid var(--line);}
+  .btn-primary{background:var(--accent);color:var(--ink-on-accent);border-color:var(--accent)!important;font-weight:600}
+  .btn-primary:hover{filter:brightness(1.08)}
+  .btn-ghost{background:var(--panel-2);color:var(--ink-dim)}
+  .btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+  .timer-wrap.done .timer-display{animation:pulse .6s ease infinite}
+  @keyframes pulse{0%,100%{opacity:1;text-shadow:0 0 22px var(--accent-glow)}50%{opacity:.55;text-shadow:0 0 44px var(--accent)}}
+
+  table{width:100%;border-collapse:collapse;font-size:.82rem;font-variant-numeric:tabular-nums}
+  th{font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint);text-align:left;padding:0 0 10px;font-weight:400}
+  th:last-child,td:last-child{text-align:right}
+  td{padding:9px 0;border-top:1px solid var(--line);color:var(--ink)}
+  td.metered{color:var(--ink-dim)}
+
+  details{border-top:1px solid var(--line);margin-top:6px;padding-top:14px}
+  summary{cursor:pointer;list-style:none;font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint);display:flex;justify-content:space-between;align-items:center}
+  summary::-webkit-details-marker{display:none}
+  summary .chev{transition:.25s}
+  details[open] summary .chev{transform:rotate(180deg)}
+  details .body{font-size:.8rem;line-height:1.6;color:var(--ink-dim);margin-top:13px}
+  details .body code{background:var(--panel-2);padding:2px 6px;border-radius:5px;color:var(--accent);font-size:.82em}
+
+  footer{text-align:center;font-size:.64rem;color:var(--ink-faint);letter-spacing:.06em;line-height:1.7;margin-top:26px}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  .flash{animation:flash .4s ease}
+  @keyframes flash{0%{text-shadow:0 0 6px var(--accent-glow)}50%{text-shadow:0 0 40px var(--accent),0 0 16px var(--accent)}100%{text-shadow:0 0 22px var(--accent-glow)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="title">
+      <h1>Reci<em>procity</em></h1>
+      <p>Long-exposure compensation</p>
+    </div>
+    <button class="night-btn" id="nightBtn" aria-label="Toggle night mode">
+      <span class="dot"></span>Night
+    </button>
+  </header>
+
+  <!-- FILM -->
+  <section class="panel s1">
+    <label class="label" for="film">Film stock</label>
+    <div class="film-row">
+      <select id="film"></select>
+      <button class="star" id="star" title="Pin to favorites" aria-label="Pin to favorites">&#9734;</button>
+    </div>
+    <div class="favs" id="favs"></div>
+    <button class="add-custom" id="addToggle">+ Add a custom film</button>
+    <div class="custom-form" id="customForm" hidden>
+      <input id="cfName" type="text" placeholder="Film name (e.g. My Tri-X test)">
+      <input id="cfIso" type="number" inputmode="numeric" placeholder="ISO (optional)">
+      <div class="cf-two">
+        <input id="cfP" type="number" inputmode="decimal" step="0.01" placeholder="Factor p — e.g. 1.31">
+        <input id="cfT0" type="number" inputmode="decimal" step="any" placeholder="Threshold s (def. 1)">
+      </div>
+      <div class="cf-err" id="cfErr"></div>
+      <div class="cf-btns">
+        <button class="btn-primary" id="cfSave">Save</button>
+        <button class="btn-ghost" id="cfCancel">Cancel</button>
+      </div>
+      <p class="cf-hint">Corrected time = metered<sup>p</sup>. p = 1 means no correction; most films fall between 1.1 and 1.5. Threshold is the metered time below which no correction applies (1s for most). Saved on this device.</p>
+    </div>
+  </section>
+
+  <!-- METERED TIME -->
+  <section class="panel s2">
+    <label class="label" for="metered">Metered exposure</label>
+    <div class="time-row">
+      <input id="metered" type="number" inputmode="decimal" min="0" step="any" value="15">
+      <div class="unit-toggle">
+        <button id="uSec" class="on" data-unit="s">SEC</button>
+        <button id="uMin" data-unit="m">MIN</button>
+      </div>
+    </div>
+    <div class="quick" id="quick"></div>
+  </section>
+
+  <!-- RESULT -->
+  <section class="panel s2">
+    <div class="readout">
+      <div class="cap">Corrected exposure</div>
+      <div class="big" id="result">—</div>
+      <div class="sub" id="resultExact"></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">Add</div><div class="v" id="extra">—</div></div>
+      <div class="stat"><div class="k">Stops</div><div class="v" id="stops">—</div></div>
+      <div class="stat"><div class="k">Factor</div><div class="v" id="factor">—</div></div>
+    </div>
+  </section>
+
+  <!-- TIMER -->
+  <section class="panel s2">
+    <label class="label">Exposure timer</label>
+    <div class="timer-wrap" id="timerWrap">
+      <div class="timer-display" id="timerDisplay">0:00</div>
+      <div class="timer-state" id="timerState">Ready</div>
+      <div class="progress"><div class="bar" id="timerBar"></div></div>
+      <div class="timer-btns">
+        <button class="btn-primary" id="startBtn">Start</button>
+        <button class="btn-ghost" id="resetBtn">Reset</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- FILM INFO -->
+  <section class="panel s3">
+    <div class="meta">
+      <span class="badge" id="badge">—</span>
+      <span class="iso" id="iso"></span>
+      <button class="del-custom" id="customDel" hidden>Remove</button>
+    </div>
+    <p class="note" id="note"></p>
+    <p class="prov" id="prov"></p>
+  </section>
+
+  <!-- QUICK REFERENCE -->
+  <section class="panel s3">
+    <label class="label">Quick reference</label>
+    <table>
+      <thead><tr><th>Metered</th><th>Corrected</th><th>+Stops</th></tr></thead>
+      <tbody id="refTable"></tbody>
+    </table>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="panel s3">
+    <details>
+      <summary>How this is calculated <span class="chev">&#9662;</span></summary>
+      <div class="body">
+        Film loses sensitivity during long, dim exposures — the <strong>Schwarzschild effect</strong>.
+        The calculator uses the power-law model recommended by Ilford:
+        <br><br><code>Tc = Tm ^ p</code><br><br>
+        where <code>Tm</code> is the metered time, <code>Tc</code> the corrected time, and <code>p</code> a
+        per-film factor. Exposures of 1 second or less generally need no correction. A few stocks
+        (Acros II, Provia 100F) hold reciprocity far longer, so correction only begins past a threshold.
+        <br><br>
+        Ilford and Kentmere 100/400 use Harman's published P-factors. Kodak's black-and-white
+        films are fitted to Kodak's own long-exposure tables (T-Max 100 to datasheet F-4016). For
+        Kodak colour films (Portra, Gold, Ektar) and all CineStill stocks, the makers publish
+        <strong>no long-exposure factor</strong> — Kodak rates colour neg only to ~1s ("not recommended"
+        beyond) and CineStill states there's no consistent way to calculate it — so those values are
+        estimates. Each film shows its source and one of three labels:
+        <strong>Published</strong>, <strong>Fitted to data</strong>, or <strong>Estimate</strong>.
+        Reciprocity isn't perfectly linear and colour films can shift colour, so for critical work
+        <strong>bracket your exposures</strong> and keep your own notes.
+      </div>
+    </details>
+  </section>
+
+  <footer>
+    Published: Harman (Ilford/Kentmere 100&amp;400, Dec 2023). Fitted: Kodak &amp; Foma datasheet tables.<br>
+    Estimate: Kodak colour, Fuji colour &amp; CineStill publish no long-exposure factor. Always bracket.
+  </footer>
+
+</div>
+
+<script>
+/* ---- Film database ----
+   p  = power-law exponent (Tc = Tm * (Tm/t0)^(p-1))
+   t0 = threshold (s) below which no correction (default 1)
+   tier = 'published' (manufacturer factor/table)
+        | 'fitted'    (exponent fitted to a published table / attributed to maker)
+        | 'estimate'  (no usable published long-exposure data)
+   prov = where this number actually comes from
+*/
+const FILMS = {
+  "Ilford / Kentmere": [
+    {n:"Ilford Pan F+ 50",     iso:50,   p:1.33, tier:"published", prov:"Harman datasheet (Dec 2023): published P-factor."},
+    {n:"Ilford FP4+ 125",      iso:125,  p:1.26, tier:"published", prov:"Harman datasheet (Dec 2023): published P-factor."},
+    {n:"Ilford HP5+ 400",      iso:400,  p:1.31, tier:"published", prov:"Harman datasheet (Dec 2023): published P-factor."},
+    {n:"Ilford Delta 100",     iso:100,  p:1.26, tier:"published", prov:"Harman datasheet (Dec 2023): published P-factor."},
+    {n:"Ilford Delta 400",     iso:400,  p:1.41, tier:"published", prov:"Harman datasheet (Dec 2023): published P-factor."},
+    {n:"Ilford Delta 3200",    iso:3200, p:1.33, tier:"published", prov:"Harman datasheet (Dec 2023): published P-factor."},
+    {n:"Ilford SFX 200",       iso:200,  p:1.43, tier:"published", prov:"Harman datasheet (Dec 2023): published P-factor."},
+    {n:"Ilford XP2 Super 400", iso:400,  p:1.31, tier:"published", prov:"Harman datasheet (Dec 2023): published P-factor."},
+    {n:"Ilford Ortho Plus 80", iso:80,   p:1.25, tier:"published", prov:"Harman datasheet (Dec 2023): published P-factor."},
+    {n:"Kentmere Pan 100",     iso:100,  p:1.26, tier:"published", prov:"Harman datasheet (Dec 2023): published P-factor."},
+    {n:"Kentmere Pan 200",     iso:200,  p:1.28, tier:"estimate",  note:"Released 2025 — no published factor yet.", prov:"Estimate: interpolated between Kentmere 100 and 400."},
+    {n:"Kentmere Pan 400",     iso:400,  p:1.30, tier:"published", prov:"Harman datasheet (Dec 2023): published P-factor."},
+  ],
+  "Kodak": [
+    {n:"Kodak T-Max 100",   iso:100, p:1.15, tier:"fitted", note:"Excellent reciprocity — little correction needed.", prov:"Fitted to Kodak datasheet F-4016 (10s→15s; 100s→200s, +1 stop)."},
+    {n:"Kodak T-Max 400",   iso:400, p:1.24, tier:"fitted", note:"Most accurate beyond ~50s.", prov:"P≈1.24 attributed to Kodak (via community); Kodak's own sheet gives a table, not a factor."},
+    {n:"Kodak Tri-X 400",   iso:400, p:1.54, tier:"fitted", note:"Falls off steeply — bracket past 10s.", prov:"Steep community fit (P≈1.54, best >50s); Kodak F-4017 publishes a table, not a factor."},
+    {n:"Kodak Gold 200",    iso:200, p:1.10, tier:"estimate", note:"Warm colour shift likely on long exposures.", prov:"Kodak publishes no long-exposure factor (rated to ~1s; longer 'not recommended'). Estimate — test."},
+    {n:"Kodak Portra 160",  iso:160, p:1.08, tier:"estimate", note:"Portra's speeds are 160/400/800; '120' is the roll size.", prov:"Kodak ref E-31: no correction to 1s, then 'NR'. No published factor — estimate."},
+    {n:"Kodak Portra 400",  iso:400, p:1.08, tier:"estimate", note:"May need colour-balancing filtration.", prov:"Kodak ref E-31: no correction to 1s, then 'NR'. No published factor — estimate."},
+    {n:"Kodak Portra 800",  iso:800, p:1.10, tier:"estimate", note:"Useful in low light; test past a second or two.", prov:"Kodak ref E-31: no correction to 1s, then 'NR'. No published factor — estimate."},
+    {n:"Kodak Ektar 100",   iso:100, p:1.10, tier:"estimate", note:"Prone to colour crossover on long exposures.", prov:"Kodak publishes no long-exposure factor (rated to ~1s). Estimate — test and filter."},
+  ],
+  "Fujifilm": [
+    {n:"Fuji Acros 100 II", iso:100, p:1.10, t0:120, tier:"fitted", note:"Famous for long exposures.", prov:"Fujifilm datasheet: no correction needed up to ~120s; behaviour beyond is estimated."},
+    {n:"Fuji Provia 100F",  iso:100, p:1.12, t0:128, tier:"fitted", note:"Strong reciprocity for a slide film.", prov:"Fujifilm rates it to ~128s; exponent beyond is an estimate."},
+    {n:"Fuji Velvia 50",    iso:50,  p:1.30, tier:"fitted", note:"Add warming/CC filtration past a few seconds.", prov:"Fujifilm datasheet specifies CC-filter corrections; exponent here is an estimate."},
+    {n:"Fuji Velvia 100",   iso:100, p:1.30, tier:"fitted", note:"Colour crossover likely on long exposures.", prov:"Fujifilm datasheet specifies CC-filter corrections; exponent here is an estimate."},
+    {n:"Fujifilm 200",      iso:200, p:1.10, tier:"estimate", note:"Everyday colour neg (rebadged emulsion).", prov:"No reliable published long-exposure data — estimate. Test past 1s."},
+    {n:"Fujifilm 400",      iso:400, p:1.10, tier:"estimate", note:"Watch for colour shift on long exposures.", prov:"No reliable published long-exposure data — estimate. Test past 1s."},
+  ],
+  "Foma": [
+    {n:"Fomapan 100 Classic",  iso:100, p:1.43, tier:"fitted", warn:true, note:"Very non-linear — this likely UNDER-predicts. Bracket heavily.", prov:"Fitted to Foma's coarse datasheet table (widely judged to over-correct). Estimate."},
+    {n:"Fomapan 200 Creative", iso:200, p:1.45, tier:"fitted", warn:true, note:"Poor reciprocity; bracket.", prov:"Fitted to Foma's coarse datasheet table (runs hot). Estimate."},
+    {n:"Fomapan 400 Action",   iso:400, p:1.40, tier:"fitted", warn:true, note:"Breaks down quickly in low light.", prov:"Fitted to Foma's coarse datasheet table. Estimate — bracket."},
+  ],
+  "CineStill": [
+    {n:"CineStill 50D",  iso:50,  p:1.20, tier:"estimate", note:"Possible colour shift on long exposures.", prov:"CineStill publishes no reciprocity data (their stated position). Estimate based on parent Kodak Vision3 50D — test."},
+    {n:"CineStill 400D", iso:400, p:1.20, tier:"estimate", note:"Versatile daylight colour neg.", prov:"CineStill publishes no reciprocity data. Estimate — test and bracket."},
+    {n:"CineStill 800T", iso:800, p:1.31, tier:"estimate", note:"Popular for night work.", prov:"CineStill publishes no reciprocity data. Estimate based on parent Kodak Vision3 500T — test."},
+  ],
+};
+
+/* ---- favorites storage (guarded so it works as a downloaded file AND won't crash a preview) ---- */
+const store = (()=>{
+  let mem = {};
+  try{ const t="__t"; localStorage.setItem(t,"1"); localStorage.removeItem(t);
+    return {get:k=>localStorage.getItem(k), set:(k,v)=>localStorage.setItem(k,v)};
+  }catch(e){ return {get:k=>mem[k]||null, set:(k,v)=>{mem[k]=v;}}; }
+})();
+function loadFavs(){ try{ return JSON.parse(store.get("recip_favs")||"[]"); }catch(e){ return []; } }
+function saveFavs(){ store.set("recip_favs", JSON.stringify(favs)); }
+
+/* ---- State ---- */
+let unit = "s";
+let current = null;
+let favs = loadFavs();
+
+/* ---- custom film storage ---- */
+function loadCustom(){ try{ return JSON.parse(store.get("recip_custom")||"[]"); }catch(e){ return []; } }
+function saveCustomFilms(){ store.set("recip_custom", JSON.stringify(customFilms)); }
+let customFilms = loadCustom();
+
+/* ---- Build film select ---- */
+const sel = document.getElementById("film");
+let flat = [];
+function buildSelect(selectName){
+  sel.innerHTML = ""; flat = [];
+  const groups = Object.entries(FILMS);
+  if(customFilms.length) groups.push(["Custom (yours)", customFilms]);
+  for(const [brand, list] of groups){
+    const og = document.createElement("optgroup"); og.label = brand;
+    list.forEach(f=>{ const i = flat.length; flat.push(f);
+      const o = document.createElement("option"); o.value = i; o.textContent = f.n; og.appendChild(o); });
+    sel.appendChild(og);
+  }
+  let idx = selectName!=null ? flat.findIndex(f=>f.n===selectName) : -1;
+  if(idx<0) idx = flat.findIndex(f=>f.n==="Ilford HP5+ 400");
+  if(idx<0) idx = 0;
+  sel.value = idx; current = flat[idx];
+}
+function indexByName(name){ return flat.findIndex(f=>f.n===name); }
+buildSelect("Ilford HP5+ 400"); // default
+
+/* ---- Core math ---- */
+function correct(tm, f){ const t0 = f.t0 || 1; if(tm <= t0) return tm; return tm * Math.pow(tm / t0, f.p - 1); }
+function fmtTime(s){
+  if(s < 10) return (Math.round(s*10)/10).toString().replace(/\.0$/,"");
+  s = Math.round(s);
+  const h=Math.floor(s/3600), m=Math.floor((s%3600)/60), sec=s%60; let out=[];
+  if(h) out.push(h+"h"); if(m) out.push(m+"m"); if(sec||(!h&&!m)) out.push(sec+"s");
+  return out.join(" ");
+}
+function fmtTimeShort(s){ if(s<60) return (Math.round(s*10)/10).toString().replace(/\.0$/,"")+"s"; return fmtTime(s); }
+function clock(s){ s=Math.max(0,Math.round(s)); const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;
+  const mm = h? String(m).padStart(2,"0") : String(m); const pad=String(sec).padStart(2,"0");
+  return h? `${h}:${mm}:${pad}` : `${mm}:${pad}`; }
+
+/* ---- Render ---- */
+function getMetered(){ let v = parseFloat(document.getElementById("metered").value)||0; return unit==="m"? v*60 : v; }
+function correctedNow(){ return correct(getMetered(), current); }
+
+function renderFavs(){
+  const wrap = document.getElementById("favs"); wrap.innerHTML="";
+  favs.forEach(name=>{
+    const idx = indexByName(name); if(idx<0) return;
+    const chip = document.createElement("div"); chip.className="fav"+(current && current.n===name?" active":"");
+    const lab = document.createElement("span"); lab.textContent = name.replace(/^(Ilford |Kodak |Fuji |Fujifilm |Kentmere |CineStill )/,"");
+    lab.onclick = ()=>{ sel.value = idx; current = flat[idx]; render(true); };
+    const x = document.createElement("span"); x.className="x"; x.textContent="×";
+    x.onclick = (e)=>{ e.stopPropagation(); favs = favs.filter(n=>n!==name); saveFavs(); renderFavs(); updateStar(); };
+    chip.appendChild(lab); chip.appendChild(x); wrap.appendChild(chip);
+  });
+}
+function updateStar(){
+  const on = current && favs.includes(current.n);
+  const s = document.getElementById("star");
+  s.classList.toggle("on", !!on); s.innerHTML = on ? "&#9733;" : "&#9734;";
+  s.title = on ? "Remove from favorites" : "Pin to favorites";
+}
+
+function render(flash){
+  const f = current, tm = getMetered(), tc = correct(tm,f);
+  const extra = tc-tm, stops = tm>0? Math.log2(tc/tm) : 0;
+  const big = document.getElementById("result");
+  big.textContent = tm>0? fmtTime(tc) : "—";
+  document.getElementById("resultExact").textContent = tm>0? `${(Math.round(tc*10)/10)} seconds total` : "";
+  document.getElementById("extra").innerHTML = tm>0? `${fmtTimeShort(extra)}` : "—";
+  document.getElementById("stops").innerHTML = tm>0? `+${stops.toFixed(2)}` : "—";
+  document.getElementById("factor").innerHTML = tm>0? `${(tc/tm).toFixed(2)}<em>×</em>` : "—";
+
+  const badge = document.getElementById("badge");
+  const tierMap = {
+    published:["badge published","Published"],
+    fitted:["badge fitted","Fitted to data"],
+    estimate:["badge estimate","Estimate"],
+    custom:["badge custom","Custom"]
+  };
+  const tm2 = tierMap[f.tier] || tierMap.estimate;
+  badge.className = tm2[0]; badge.textContent = tm2[1];
+  const isoTxt = (typeof f.iso === "number") ? "ISO "+f.iso+"  ·  " : "";
+  document.getElementById("iso").textContent = isoTxt + "p = "+f.p + (f.t0?("  ·  t0 = "+f.t0+"s"):"");
+  const note = document.getElementById("note");
+  note.className = "note" + (f.warn?" warn":"");
+  note.textContent = (f.warn?"\u26A0 ":"") + (f.note || "");
+  note.style.display = f.note ? "" : "none";
+  document.getElementById("prov").textContent = f.prov || "";
+  document.getElementById("customDel").hidden = !f.custom;
+
+  const refs=[1,2,4,8,15,30,60,120], tb=document.getElementById("refTable"); tb.innerHTML="";
+  refs.forEach(t=>{ const c=correct(t,f), st=Math.log2(c/t); const tr=document.createElement("tr");
+    tr.innerHTML=`<td class="metered">${fmtTimeShort(t)}</td><td>${fmtTime(c)}</td><td>+${st.toFixed(1)}</td>`; tb.appendChild(tr); });
+
+  if(flash){ big.classList.remove("flash"); void big.offsetWidth; big.classList.add("flash"); }
+  updateStar(); renderFavs();
+  if(!timer.running) syncTimerToCorrected();
+}
+
+/* ---- Events: film / time ---- */
+sel.addEventListener("change", e=>{ current=flat[+e.target.value]; render(true); });
+document.getElementById("metered").addEventListener("input", ()=>render(false));
+document.getElementById("star").addEventListener("click", ()=>{
+  if(!current) return;
+  if(favs.includes(current.n)) favs=favs.filter(n=>n!==current.n);
+  else favs.push(current.n);
+  saveFavs(); updateStar(); renderFavs();
+});
+function setUnit(u){ unit=u; document.getElementById("uSec").classList.toggle("on",u==="s");
+  document.getElementById("uMin").classList.toggle("on",u==="m"); render(true); }
+document.getElementById("uSec").addEventListener("click",()=>setUnit("s"));
+document.getElementById("uMin").addEventListener("click",()=>setUnit("m"));
+const quick=[{l:"1s",v:1,u:"s"},{l:"2s",v:2,u:"s"},{l:"4s",v:4,u:"s"},{l:"8s",v:8,u:"s"},
+  {l:"15s",v:15,u:"s"},{l:"30s",v:30,u:"s"},{l:"1m",v:1,u:"m"},{l:"2m",v:2,u:"m"}];
+const qWrap=document.getElementById("quick");
+quick.forEach(q=>{ const b=document.createElement("button"); b.textContent=q.l;
+  b.onclick=()=>{ document.getElementById("metered").value=q.v; setUnit(q.u); }; qWrap.appendChild(b); });
+
+/* ---- Night mode ---- */
+document.getElementById("nightBtn").addEventListener("click",()=>{
+  const on=document.documentElement.getAttribute("data-night")==="on";
+  document.documentElement.setAttribute("data-night", on?"off":"on");
+});
+
+/* ---- Custom films ---- */
+const customForm=document.getElementById("customForm"), cfErr=document.getElementById("cfErr");
+function clearForm(){ ["cfName","cfIso","cfP","cfT0"].forEach(id=>document.getElementById(id).value=""); cfErr.textContent=""; }
+document.getElementById("addToggle").addEventListener("click",()=>{
+  customForm.hidden=!customForm.hidden;
+  if(!customForm.hidden) document.getElementById("cfName").focus();
+});
+document.getElementById("cfCancel").addEventListener("click",()=>{ customForm.hidden=true; clearForm(); });
+document.getElementById("cfSave").addEventListener("click",()=>{
+  const name=document.getElementById("cfName").value.trim();
+  const iso=parseFloat(document.getElementById("cfIso").value);
+  const p=parseFloat(document.getElementById("cfP").value);
+  let t0=parseFloat(document.getElementById("cfT0").value); if(isNaN(t0)||t0<0) t0=1;
+  if(!name){ cfErr.textContent="Give the film a name."; return; }
+  if(isNaN(p)||p<1||p>3){ cfErr.textContent="Factor p must be a number between 1.0 and 3.0."; return; }
+  if(flat.some(f=>f.n.toLowerCase()===name.toLowerCase())){ cfErr.textContent="A film with that name already exists."; return; }
+  const film={ n:name, iso:isNaN(iso)?"—":iso, p:Math.round(p*1000)/1000, t0:t0,
+    tier:"custom", custom:true, note:"Custom film you added.", prov:"Your value — saved on this device." };
+  customFilms.push(film); saveCustomFilms();
+  customForm.hidden=true; clearForm();
+  buildSelect(name); render(true);
+});
+document.getElementById("customDel").addEventListener("click",()=>{
+  if(!current||!current.custom) return;
+  const name=current.n;
+  customFilms=customFilms.filter(f=>f.n!==name); saveCustomFilms();
+  favs=favs.filter(n=>n!==name); saveFavs();
+  buildSelect("Ilford HP5+ 400"); render(true);
+});
+
+/* ---- Countdown timer ---- */
+const timer = { running:false, total:0, remaining:0, endAt:0, raf:null, wake:null, done:false };
+const tDisp=document.getElementById("timerDisplay"), tState=document.getElementById("timerState"),
+      tBar=document.getElementById("timerBar"), tWrap=document.getElementById("timerWrap"),
+      startBtn=document.getElementById("startBtn"), resetBtn=document.getElementById("resetBtn");
+
+function syncTimerToCorrected(){
+  timer.total = Math.max(0, Math.round(correctedNow()));
+  timer.remaining = timer.total; timer.done=false; tWrap.classList.remove("done");
+  paintTimer(); tState.textContent="Ready";
+  startBtn.textContent = timer.total>0 ? `Start ${fmtTimeShort(timer.total)}` : "Start";
+}
+function paintTimer(){
+  tDisp.textContent = clock(timer.remaining);
+  const pct = timer.total>0 ? (1 - timer.remaining/timer.total)*100 : 0;
+  tBar.style.width = pct.toFixed(1)+"%";
+}
+async function reqWake(){ try{ if("wakeLock" in navigator) timer.wake = await navigator.wakeLock.request("screen"); }catch(e){} }
+function relWake(){ try{ if(timer.wake){ timer.wake.release(); timer.wake=null; } }catch(e){} }
+
+function tick(){
+  if(!timer.running) return;
+  timer.remaining = (timer.endAt - Date.now())/1000;
+  if(timer.remaining <= 0){ timer.remaining=0; paintTimer(); finishTimer(); return; }
+  paintTimer(); timer.raf = requestAnimationFrame(tick);
+}
+function startTimer(){
+  if(timer.total<=0) return;
+  if(timer.done) syncTimerToCorrected();
+  timer.running=true; timer.endAt = Date.now() + timer.remaining*1000;
+  tState.textContent="Exposing — shutter open"; startBtn.textContent="Pause";
+  reqWake(); timer.raf=requestAnimationFrame(tick);
+}
+function pauseTimer(){
+  timer.running=false; cancelAnimationFrame(timer.raf); relWake();
+  tState.textContent="Paused"; startBtn.textContent=`Resume (${clock(timer.remaining)})`;
+}
+function finishTimer(){
+  timer.running=false; timer.done=true; cancelAnimationFrame(timer.raf); relWake();
+  tState.textContent="Done — close the shutter"; startBtn.textContent="Restart";
+  tWrap.classList.add("done"); alarm();
+  if(navigator.vibrate) navigator.vibrate([400,150,400,150,600]);
+}
+function resetTimer(){
+  timer.running=false; cancelAnimationFrame(timer.raf); relWake();
+  syncTimerToCorrected();
+}
+startBtn.addEventListener("click",()=>{ if(timer.running) pauseTimer(); else startTimer(); });
+resetBtn.addEventListener("click", resetTimer);
+
+/* ---- WebAudio alarm (offline, no asset) ---- */
+let actx=null;
+function alarm(){
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==="suspended") actx.resume();
+    const beeps=[0,0.45,0.9];
+    beeps.forEach(t=>{
+      const o=actx.createOscillator(), g=actx.createGain();
+      o.type="sine"; o.frequency.value=880;
+      o.connect(g); g.connect(actx.destination);
+      const s=actx.currentTime+t;
+      g.gain.setValueAtTime(0.0001,s);
+      g.gain.exponentialRampToValueAtTime(0.5,s+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,s+0.32);
+      o.start(s); o.stop(s+0.34);
+    });
+  }catch(e){}
+}
+
+render(false);
+</script>
+</body>
+</html>
